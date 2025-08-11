@@ -1,87 +1,67 @@
-# Media Agent 
+## LC Labs Anecdote Crawler — X + Reddit → Structured Treatment Outcomes (1–10)
 
-Media Agent scrapes Twitter and Reddit submissions, summarizes them, and chats with them in an interactive terminal.
+Badges: Python, LangChain, OpenAI/Anthropic/Ollama, Chroma/SQLite, MIT
 
----
+What it does
 
-<p align="center">
-<img src="./assets/media_agent.png" width="90%">
-</p>
+- Crawls X & Reddit for self-reported treatment anecdotes
+- Extracts treatments + 1–10 effectiveness (rule-based + optional LLM refinement)
+- Aggregates quantitative stats and generates a Markdown/HTML report
+- Keeps embeddings/chat over the corpus for deeper exploration
 
-### Demo
-<p align="center">
-  https://www.loom.com/share/f4954e7d34ef4b7b8491e2bf910e8521
-</p>
-
-### Functionalities
-
-- Scrapes tweets/submissions on your behalf either from a list of 
-user accounts or a list of keywords.
-- Embeds the tweets/submissions using OpenAI 
-- Indexes the embeddings (i.e. *vectors*) in ChromaDB
-- Enriches the index with additional metadata
-- Creates a summary of the tweets/submissions and provides potential questions to answer
-- Opens a chat session on top of the tweets
-- Saves the conversation with its metadata
-- A rich terminal UI and logging features
-
-
-### Tools and libraries used
-
-* **Langchain** 🦜 to build and compose LLMs
-* **ChromaDB** to store vectors (a.k.a embeddings) and query them to build conversational bots
-* **Tweepy** to connect to your the Twitter API and extract Tweets and metadata
-* **Praw** to connect to Reddit API
-* **Rich** to build a cool terminal UX/UI
-* **Poetry** to manage dependencies
-
-### Third party services
-* OpenAI (🔑 needed)
-* Twitter (🔑 needed)
-* Reddit (🔑 needed)
-
-### Run the app locally
-
-* Install dependencies with poetry
+Quickstart
 
 ```bash
-poetry install --with dev
+git clone <your-fork-url> lclabs-anecdote-crawler
+cd lclabs-anecdote-crawler
+cp .env.sample .env   # add your keys or run rule-only mode
+pip install -r requirements.txt
+make run              # crawl (30 days) + generate report
 ```
 
-* Add API credentials
+Configuration
 
-Create .env file at the root of the project with the following keys:
+- `config/queries.yaml`: search terms, subreddits, time window, language
+- `config/scoring.yaml`: keywords → score mappings; thresholds
+- CLI flags: `--since_days`, `--max-items`, `--lang`, `--dry-run`
 
-```bash
-OPENAI_API_KEY=<OPENAI KEY>
-TWITTER_BEARER_TOKEN=<TWITTER BEARER TOKEN>
-REDDIT_API_CLIENT_ID=<REDDIT_API_CLIENT_ID>
-REDDIT_API_SECRET=<REDDIT_API_SECRET>
-REDDIT_USER_AGENT=<REDDIT_USER_AGENT>
+Output Artifacts
+
+- `reports/anecdotes_<date>.md` (primary deliverable)
+- `reports/anecdotes_<date>.html`
+- `reports/data/anecdotes.jsonl`
+- `reports/figures/*.png` (top treatments, distributions)
+
+Method
+
+- Pattern/regex + spaCy NP chunks for treatment extraction
+- Rule score + optional LLM refinement prompt (JSON schema)
+- Robust stats: mean/median/IQR/%≥7; link-back examples
+
+LLM Prompt (used internally)
+
+```json
+{
+ "task": "Normalize anecdote to a 1–10 effectiveness score.",
+ "scale_definition": {
+   "1-2": "made worse / severe side effects",
+   "3-4": "no real effect",
+   "5-6": "minor or mixed effect",
+   "7-8": "helpful / noticeable improvement",
+   "9-10": "strong / transformative improvement"
+ },
+ "inputs": {"text": "<post_text>", "rule_score": 7},
+ "output_schema": {"final_score": "int 1-10", "rationale": "short string"}
+}
 ```
 
-More info on these credentials [here](https://openai.com/), [here](https://developer.twitter.com/en/docs/apps/overview) and [here](https://www.geeksforgeeks.org/how-to-get-client_id-and-client_secret-for-python-reddit-api-registration/)
+Compliance & Notes
 
-* Run the app
+- Links back to sources; respects platform ToS/rate limits
+- For research only; no medical advice
 
-```bash
-make run-media-agent
-```
+Roadmap
 
-## Star History
+- Better NER for treatments, dosage extraction, de-dup, time-to-effect
 
-[![Star History Chart](https://api.star-history.com/svg?repos=ahmedbesbes/media-agent&type=Timeline)](https://star-history.com/#ahmedbesbes/media-agent&Timeline)
-
-
-### Future features:
-
-This is an on-going project, so feel free to contribute:
-
-Here's what I plan in the near future:
-
-* Add more data sources: substack, press, LinkedIN
-* support open-source LLMs (Falcon?)
-* support Pinecone in addition to ChromaDB
-* add instructions to deployment on a cloud infrastructure
-* improve the prompts to have a more engaging/enriching conversations
-* add actions to open URLs and fetch content from it
+License: MIT
